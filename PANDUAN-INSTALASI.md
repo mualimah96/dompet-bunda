@@ -1,4 +1,4 @@
-# Panduan Pasang Dompet Bunda v1.0.0
+# Panduan Pasang Dompet Bunda v1.1.0
 
 Perkiraan waktu 45 menit, dikerjakan di laptop. Pakai **akun Google yang akan menjadi pemilik aplikasi**: spreadsheet, folder bukti, dan izin masuk mengikuti akun ini.
 
@@ -23,7 +23,7 @@ Perkiraan waktu 45 menit, dikerjakan di laptop. Pakai **akun Google yang akan me
    ```
    git init
    git add .
-   git commit -m "Dompet Bunda v1.0.0"
+   git commit -m "Dompet Bunda v1.1.0"
    git branch -M main
    git remote add origin https://github.com/USERNAME/dompet-bunda.git
    git push -u origin main
@@ -52,7 +52,18 @@ Perkiraan waktu 45 menit, dikerjakan di laptop. Pakai **akun Google yang akan me
 - **Android (Chrome):** menu ⋮ → **Instal aplikasi**.
 - **iPhone/iPad (Safari):** tombol Bagikan → **Tambahkan ke Layar Utama**.
 
-## Memperbarui
+## Memperbarui dari v1.0.0 ke v1.1.0
+
+Data yang sudah ada tetap dipakai. Kerjakan berurutan dalam satu waktu:
+
+1. **Backend:** di Apps Script, ganti isi keenam berkas dengan versi baru (Salin isi → Ctrl+A → Ctrl+V → Ctrl+S), lalu **Deploy → Kelola deployment → ✏ → Versi: Versi baru → Deploy**. URL `/exec` tetap sama, jadi `js/config.js` tidak perlu diubah.
+2. **Frontend:** ekstrak `dompet-bunda.zip` yang baru, salin semua isinya **kecuali `js/config.js`** ke folder kerja lama (timpa), lalu `git add .` → `git commit -m "Dompet Bunda v1.1.0"` → `git push`.
+3. Buka aplikasi. Saat pertama dibuka, server menyesuaikan data sekali secara otomatis:
+   - toples Tabungan dihapus; isinya menjadi setoran Tabungan, pengeluarannya menjadi penarikan, saldo awalnya tetap;
+   - daftar belanja pindah ke pekan Minggu–Sabtu, centang Goals ikut pekan barunya.
+4. Bila tampilan masih versi lama, tekan **Ctrl+Shift+R** di laptop, atau tutup aplikasi di HP lalu buka lagi.
+
+## Memperbarui (umum)
 
 - **Tampilan:** ganti berkas, naikkan `VERSI` di `sw.js` dan semua `?v=` di `index.html`, lalu `git add .` → `git commit -m "..."` → `git push`.
 - **Backend:** ganti isi berkas, lalu **Deploy → Kelola deployment → ✏ → Versi: Versi baru → Deploy**. URL tetap sama.
@@ -80,4 +91,6 @@ Jangan menambah editor di proyek Apps Script dan jangan membagikan spreadsheet d
 - Perubahan langsung di Google Sheets terbaca setelah menekan **Muat Ulang**, atau otomatis paling lama sekitar 1 jam.
 - Aplikasi bisa terbuka tanpa internet, tetapi menyimpan ke Google Sheets tetap perlu internet. Catatan yang belum terkirim disimpan sementara di perangkat sampai diterima server.
 - Bukti kuliah maksimal 5 MB. Foto dikecilkan otomatis sebelum diunggah.
-- Goals memakai nomor pekan kalender (ISO), jadi tahun 2026 berisi 53 pekan.
+- Pekan belanja, menu, dan Goals berjalan Minggu–Sabtu. Pekan 1 dimulai hari Minggu pertama di bulan Januari, jadi 27 Desember 2026 – 2 Januari 2027 adalah pekan terakhir (ke-52) tahun 2026.
+- Tabungan berdiri sendiri, terpisah dari toples dan Target Impian. **Setor** mengambil uang dari uang utama, **Tarik** mengurangi Tabungan tanpa mengembalikannya ke uang utama, dan keduanya bukan pengeluaran. Buka lewat kartu Tabungan di Dashboard.
+- Catatan boleh bertanggal sampai 1 tahun ke depan. Catatan itu berlabel **Terjadwal** dan baru dihitung ke saldo, laporan, dan Catatan Rutin saat tanggalnya tiba.

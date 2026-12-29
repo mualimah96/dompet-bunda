@@ -1,7 +1,7 @@
 /* DOMPET BUNDA — sw.js: menyimpan BERKAS APLIKASI saja agar terbuka instan.
  * Data keuangan dan permintaan ke Apps Script tidak pernah disimpan di sini.
  * Setiap kali mengubah berkas tampilan: naikkan VERSI di sini dan ?v= di index.html. */
-const VERSI = '1.0.0', NAMA = 'dompet-bunda-' + VERSI, V = '?v=' + VERSI;
+const VERSI = '1.1.0', NAMA = 'dompet-bunda-' + VERSI, V = '?v=' + VERSI;
 const INTI = ['./', './index.html', './css/style.css' + V, './js/awal.js' + V, './js/ikon.js' + V, './js/logika.js' + V, './js/hitung.js' + V, './js/data.js' + V, './js/ui.js' + V, './js/grafik.js' + V, './js/hal-rencana.js' + V, './js/hal-transaksi.js' + V, './js/hal-dashboard.js' + V, './js/hal-dapur.js' + V, './js/hal-laporan.js' + V, './js/hal-pengaturan.js' + V, './js/app.js' + V, './fonts/nunito.woff2', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(NAMA).then(function (c) { return c.addAll(INTI.map(function (u) { return new Request(u, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); })); });

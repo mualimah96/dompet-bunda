@@ -152,7 +152,11 @@ var Toko = (function () {
       if (Simpanan.ambil('instan')) Simpanan.taruh('data', isi); else Simpanan.buang('data');
     }, 700);
   }
-  function pulihkan() { const c = Simpanan.ambil('data', sessionStorage) || (Simpanan.ambil('instan') ? Simpanan.ambil('data') : null); if (!c || !c.t || !c.t.Pos) return false; pasang(c); muatAntrean(); return true; }
+  function pulihkan() {
+    const c = Simpanan.ambil('data', sessionStorage) || (Simpanan.ambil('instan') ? Simpanan.ambil('data') : null); if (!c || !c.t || !c.t.Pos) return false;
+    if (!(c.t.Pengaturan && c.t.Pengaturan.b.some(function (r) { return r[0] === 'versi_data'; }))) return false;   // salinan dari versi 1.0 (sebelum Tabungan & pekan diubah) tidak dipakai
+    pasang(c); muatAntrean(); return true;
+  }
   /* perubahan yang belum terkirim disimpan di perangkat sampai server menerimanya, lalu dihapus */
   function simpanAntrean() { const a = (jalan || []).concat(K.antre); if (!a.length) Simpanan.buang('antrean'); else Simpanan.taruh('antrean', a.map(function (o) { return { a: o.a, p: o.p }; })); }
   function muatAntrean() {
@@ -163,7 +167,7 @@ var Toko = (function () {
 
   K.kosongkan = function () { clearTimeout(tUlang); clearTimeout(tCup); dasar = petaKosong(); K.T = petaKosong(); K.v = ''; K.siap = false; K.antre = []; jalan = null; K.rev++; K.status = 'tersimpan'; Simpanan.buang('data'); Simpanan.buang('data', sessionStorage); Simpanan.buang('antrean'); };
   K.saat = function (e, f) { pendengar[e].push(f); };
-  K.x = function () { if (idxRev !== K.rev) { idx = H.indeks(K.T); idxRev = K.rev; } return idx; };
+  K.x = function () { const h = H.hariIni(); if (idxRev !== K.rev || idx.hari !== h) { idx = H.indeks(K.T, h); idxRev = K.rev; } return idx; };   // dihitung ulang juga saat hari berganti (catatan terjadwal mulai terhitung)
   K.set = function (k, d) { const r = K.T.Pengaturan.get(k); return r && r.nilai !== '' ? r.nilai : d; };
   K.belumTerkirim = function () { return (jalan ? jalan.length : 0) + K.antre.length; };
   K.kirimSekarang = function () { ulangKe = 0; kirim(); };

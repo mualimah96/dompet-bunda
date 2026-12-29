@@ -24,9 +24,9 @@
   const beli = function (id, dibeli, harga) { const b = Toko.T.Belanja.get(id); if (!b || (b.dibeli === dibeli && (b.harga_asli || 0) === (harga || 0))) return; UI.langsung('belanja.beli', { id: id, dibeli: dibeli, harga_asli: harga || 0, tanggal: H.hariIni() }, dibeli && harga > 0 ? 'Tercatat di toples Belanja.' : b.transaksi_id ? 'Catatan belanja dibatalkan.' : ''); };
 
   Router.daftar('menu', {
-    judul: 'Menu & Belanja', masuk: function () { sn = sn || LOGIKA.senin(H.hariIni()); },
+    judul: 'Menu & Belanja', masuk: function () { sn = sn || LOGIKA.awalPekan(H.hariIni()); },
     gambar: function () {
-      const T = Toko.T, hari = H.hariIni(), kini = LOGIKA.senin(hari), s = Toko.x().pos.belanja || 0; let b = '';
+      const T = Toko.T, hari = H.hariIni(), kini = LOGIKA.awalPekan(hari), s = Toko.x().pos.belanja || 0; let b = '';
       for (let i = 0; i < 7; i++) { const t = LOGIKA.tambahHari(sn, i); b += '<button type="button" class="menu-b' + (t === hari ? ' kini' : '') + '" data-a="isiMenu" data-id="' + t + '" aria-label="Isi menu ' + H.namaHari(t) + '"><b>' + H.namaHari(t) + '<small>' + H.tglPendek(t) + '</small></b>' + LOGIKA.WAKTU.map(function (w) { const m = T.Menu.get(t + '-' + w); return '<span data-l="' + J[w] + '">' + (m ? esc(m.nama_menu) : '<em>–</em>') + '</span>'; }).join('') + '</button>'; }
       return UI.kepala('Menu & Daftar Belanja', 'Belanja yang dicentang otomatis tercatat ke toples Belanja.', UI.tombol('Salin Pekan Lalu', { k: 'lembut', i: 'content_copy', a: 'salin' }) + '<a class="sisa' + (s < 0 ? ' merah' : '') + '" href="#/toples/belanja"><span>Sisa Toples Belanja</span><b>' + H.rp(s) + '</b></a>') +
         '<div class="pindah">' + UI.bulat('chevron_left', 'mundur', '', 'Pekan sebelumnya', 'garis') + '<b>' + judulPekan(sn) + (sn === kini ? ' ' + UI.lencana('Pekan ini', 'mint') : '') + '</b>' + UI.bulat('chevron_right', 'maju', '', 'Pekan berikutnya', 'garis') + (sn === kini ? '' : UI.tombol('Pekan ini', { k: 'polos kecil', a: 'kini' })) + '</div>' +
@@ -48,7 +48,7 @@
       else { h.defaultValue = h.value; beli(id, Toko.T.Belanja.get(id).dibeli, harga); }
     },
     aksi: {
-      isiMenu: function (t) { formMenu(t.dataset.id); }, tambah: function () { formBarang(); }, ubah: function (t) { formBarang(Toko.T.Belanja.get(t.dataset.id)); }, mundur: function () { sn = LOGIKA.tambahHari(sn, -7); Router.gambar(); }, maju: function () { sn = LOGIKA.tambahHari(sn, 7); Router.gambar(); }, kini: function () { sn = LOGIKA.senin(H.hariIni()); Router.gambar(); },
+      isiMenu: function (t) { formMenu(t.dataset.id); }, tambah: function () { formBarang(); }, ubah: function (t) { formBarang(Toko.T.Belanja.get(t.dataset.id)); }, mundur: function () { sn = LOGIKA.tambahHari(sn, -7); Router.gambar(); }, maju: function () { sn = LOGIKA.tambahHari(sn, 7); Router.gambar(); }, kini: function () { sn = LOGIKA.awalPekan(H.hariIni()); Router.gambar(); },
       salin: function () { UI.langsung('menu.salin', { ke: sn }, 'Menu pekan lalu disalin. Isian yang sudah ada tidak ditimpa.'); }, reset: function () { v = { q: '', status: '' }; Router.bagian('saring'); Router.bagian('daftar'); },
       hapus: function (t) { const b = Toko.T.Belanja.get(t.dataset.id), h = function () { UI.langsung('belanja.hapus', { id: b.id }, 'Barang dihapus.'); }; UI.tanya({ judul: 'Hapus Barang Ini?', pesan: '"' + b.barang + '" dihapus dari daftar.' + (b.transaksi_id ? ' Pengeluaran ' + H.rp(b.harga_asli) + ' di toples Belanja ikut dihapus.' : '') }).then(function (y) { if (y) h(); }); }
     }

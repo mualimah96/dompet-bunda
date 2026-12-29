@@ -36,8 +36,8 @@ var Rencana = (function () {
     saring: function (k, n) { v[k] = n; if (k === 'periode') Router.bagian('saring'); Router.bagian('daftar'); },
     aksi: {
       baru: function () { form(); }, ubah: function (t) { form(Toko.T.Target.get(t.dataset.id)); }, cicil: function (t) { Trans.form({ jenis: 'cicilan_target', target_id: t.dataset.id }); }, lagi: function () { v.n += 100; Router.bagian('daftar'); }, reset: function () { v = awal(); Router.bagian('saring'); Router.bagian('daftar'); },
-      pakai: function (t) { const r = Toko.T.Target.get(t.dataset.id), n = Toko.x().target[r.id] || 0; UI.tanya({ judul: 'Pakai Dana Target?', i: 'redeem', aman: 1, ya: 'Ya, Sudah Dipakai', pesan: 'Dana ' + r.nama + ' ' + H.rp(n) + ' keluar dari Tabungan dan tidak dihitung sebagai pengeluaran. Riwayat cicilannya tetap ada, dan ini bisa dibatalkan.' }).then(function (y) { if (y) UI.langsung('target.status', { id: r.id, status: 'dipakai' }, 'Alhamdulillah, dana target sudah dipakai.'); }); },
-      aktifkan: function (t) { UI.langsung('target.status', { id: t.dataset.id, status: 'aktif' }, 'Dana target kembali ke Tabungan.'); },
+      pakai: function (t) { const r = Toko.T.Target.get(t.dataset.id), n = Toko.x().target[r.id] || 0; UI.tanya({ judul: 'Pakai Dana Target?', i: 'redeem', aman: 1, ya: 'Ya, Sudah Dipakai', pesan: 'Dana ' + r.nama + ' ' + H.rp(n) + ' ditandai sudah dipakai dan tidak dihitung sebagai pengeluaran. Riwayat cicilannya tetap ada, dan ini bisa dibatalkan.' }).then(function (y) { if (y) UI.langsung('target.status', { id: r.id, status: 'dipakai' }, 'Alhamdulillah, dana target sudah dipakai.'); }); },
+      aktifkan: function (t) { UI.langsung('target.status', { id: t.dataset.id, status: 'aktif' }, 'Dana target aktif lagi.'); },
       hapus: function (t) { const r = Toko.T.Target.get(t.dataset.id), n = Toko.x().target[r.id] || 0; UI.tanya({ judul: 'Hapus Target Ini?', pesan: '"' + r.nama + '" beserta riwayat cicilannya akan dihapus.' + (n ? ' Dana ' + H.rp(n) + ' kembali ke uang utama.' : '') }).then(function (y) { if (y) UI.langsung('target.hapus', { id: r.id }, 'Target dihapus.'); }); }
     }
   });

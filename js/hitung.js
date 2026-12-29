@@ -27,27 +27,32 @@ var H = (function () {
   function tglPendek(s, hari) { if (hari) { if (s === hari) return 'Hari ini'; if (s === L.tambahHari(hari, -1)) return 'Kemarin'; } return +s.slice(8, 10) + ' ' + blnPendek(s) + (hari && s.slice(0, 4) !== hari.slice(0, 4) ? ' ' + s.slice(0, 4) : ''); }
   function namaHari(s) { return HARI[L.nomorHari(s)]; }
 
-  /* ---------- indeks utama ---------- */
-  function indeks(T) {
-    const x = { utama: 0, pos: {}, target: {}, bulan: {}, hariCatat: {}, hariKeluar: {}, pertama: '', urut: [], danaTarget: 0, tabungan: 0 };
+  /* ---------- indeks utama ----------
+   * Catatan bertanggal setelah hari ini = terjadwal: tampil di riwayat, tetapi belum dihitung ke saldo,
+   * laporan, dan Catatan Rutin sampai tanggalnya tiba. */
+  function indeks(T, hari) {
+    hari = hari || hariIni();
+    const x = { hari: hari, utama: 0, pos: {}, target: {}, bulan: {}, hariCatat: {}, hariKeluar: {}, pertama: '', urut: [], danaTarget: 0, tabungan: 0, jadwal: 0 };
     const tambah = function (o, k, n) { o[k] = (o[k] || 0) + n; };
     T.Transaksi.forEach(function (t) {
-      const b = t.tanggal.slice(0, 7), n = t.nominal;
-      const m = x.bulan[b] || (x.bulan[b] = { masuk: 0, keluar: 0, nMasuk: 0, nKeluar: 0, sumber: {}, pos: {}, alokasi: {}, delta: {}, cicilan: 0 });
       x.urut.push(t);
+      if (t.tanggal > hari) { x.jadwal++; return; }
+      const b = t.tanggal.slice(0, 7), n = t.nominal;
+      const m = x.bulan[b] || (x.bulan[b] = { masuk: 0, keluar: 0, nMasuk: 0, nKeluar: 0, sumber: {}, pos: {}, alokasi: {}, delta: {}, cicilan: 0, setor: 0, tarik: 0 });
       if (t.jenis === 'pemasukan') { x.utama += n; m.masuk += n; m.nMasuk++; tambah(m.sumber, t.sumber_id, n); }
       else if (t.jenis === 'pengeluaran') { tambah(x.pos, t.pos_id, -n); m.keluar += n; m.nKeluar++; tambah(m.pos, t.pos_id, n); tambah(m.delta, t.pos_id, -n); tambah(x.hariKeluar, t.tanggal, n); }
       else if (t.jenis === 'alokasi') { x.utama -= n; tambah(x.pos, t.pos_id, n); tambah(m.alokasi, t.pos_id, n); tambah(m.delta, t.pos_id, n); }
       else if (t.jenis === 'cicilan_target') { x.utama -= n; tambah(x.target, t.target_id, n); m.cicilan += n; }
-      else if (t.jenis === 'saldo_awal') { if (t.pos_id) { tambah(x.pos, t.pos_id, n); tambah(m.delta, t.pos_id, n); } else x.utama += n; }
-      if (t.jenis === 'pemasukan' || t.jenis === 'pengeluaran' || t.jenis === 'cicilan_target') { x.hariCatat[t.tanggal] = 1; if (!x.pertama || t.tanggal < x.pertama) x.pertama = t.tanggal; }
+      else if (t.jenis === 'setor_tabungan') { x.utama -= n; x.tabungan += n; m.setor += n; }              // dari uang utama ke Tabungan, bukan pengeluaran
+      else if (t.jenis === 'tarik_tabungan') { x.tabungan -= n; m.tarik += n; }                            // Tabungan berkurang, tidak kembali ke uang utama, bukan pengeluaran
+      else if (t.jenis === 'saldo_awal') { if (t.pos_id === 'tabungan') x.tabungan += n; else if (t.pos_id) { tambah(x.pos, t.pos_id, n); tambah(m.delta, t.pos_id, n); } else x.utama += n; }
+      if (t.jenis === 'pemasukan' || t.jenis === 'pengeluaran' || t.jenis === 'cicilan_target' || t.jenis === 'setor_tabungan' || t.jenis === 'tarik_tabungan') { x.hariCatat[t.tanggal] = 1; if (!x.pertama || t.tanggal < x.pertama) x.pertama = t.tanggal; }
     });
     x.urut.sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : a.tanggal > b.tanggal ? -1 : a.dibuat < b.dibuat ? 1 : a.dibuat > b.dibuat ? -1 : a.id < b.id ? 1 : -1; });
-    T.Target.forEach(function (t) { if (t.status !== 'dipakai') x.danaTarget += x.target[t.id] || 0; });       // dana yang sudah dipakai keluar dari Tabungan
-    x.tabungan = (x.pos.tabungan || 0) + x.danaTarget;
+    T.Target.forEach(function (t) { if (t.status !== 'dipakai') x.danaTarget += x.target[t.id] || 0; });       // dana target yang belum dipakai (terpisah dari Tabungan)
     return x;
   }
-  const kosong = { masuk: 0, keluar: 0, nMasuk: 0, nKeluar: 0, sumber: {}, pos: {}, alokasi: {}, delta: {}, cicilan: 0 };
+  const kosong = { masuk: 0, keluar: 0, nMasuk: 0, nKeluar: 0, sumber: {}, pos: {}, alokasi: {}, delta: {}, cicilan: 0, setor: 0, tarik: 0 };
   function bulan(x, b) { return x.bulan[b] || kosong; }
   function saldoAkhir(x, pos, b) { let n = 0; Object.keys(x.bulan).forEach(function (k) { if (k <= b) n += x.bulan[k].delta[pos] || 0; }); return n; }
   function daftarBulan(x, kini) { let a = kini; Object.keys(x.bulan).forEach(function (b) { if (b < a) a = b; }); const out = []; for (let b = kini; b >= a; b = L.tambahBulan(b, -1)) out.push(b); return out; }
@@ -86,10 +91,10 @@ var H = (function () {
     });
     const batang = []; for (let i = 5; i >= 0; i--) { const k = L.tambahBulan(b, -i), y = bulan(x, k); batang.push({ b: k, masuk: y.masuk, keluar: y.keluar }); }
     return {
-      bulan: b, masuk: m.masuk, keluar: m.keluar, cicilan: m.cicilan, pos: pos, batang: batang,
+      bulan: b, masuk: m.masuk, keluar: m.keluar, cicilan: m.cicilan, setor: m.setor, tarik: m.tarik, pos: pos, batang: batang,
       potongan: pos.filter(function (p) { return p.aktual > 0; }).sort(function (a, c) { return c.aktual - a.aktual; }),
       sumber: Object.keys(m.sumber).map(function (id) { const s = T.Sumber.get(id); return { nama: s ? s.nama : 'Sumber dihapus', nominal: m.sumber[id] }; }).sort(function (a, c) { return c.nominal - a.nominal; }),
-      rincian: x.urut.filter(function (t) { return t.tanggal.slice(0, 7) === b && (t.jenis === 'pemasukan' || t.jenis === 'pengeluaran'); }).reverse()
+      rincian: x.urut.filter(function (t) { return t.tanggal.slice(0, 7) === b && t.tanggal <= x.hari && (t.jenis === 'pemasukan' || t.jenis === 'pengeluaran'); }).reverse()
     };
   }
 

@@ -39,7 +39,7 @@ var LOGIKA = (function () {
     Pos: [
       ['kuliah', 'Kuliah', 'biru', 'school'], ['anak', 'Anak', 'pink', 'child_care'], ['belanja', 'Belanja', 'mint', 'shopping_basket'],
       ['orang-tua', 'Orang Tua', 'kuning', 'family_restroom'], ['adik', 'Adik', 'lavender', 'diversity_3'], ['tak-terduga', 'Tak Terduga', 'persik', 'umbrella'],
-      ['pribadi', 'Pengeluaran Pribadi', 'anggrek', 'spa'], ['tabungan', 'Tabungan', 'toska', 'account_balance']
+      ['pribadi', 'Pengeluaran Pribadi', 'anggrek', 'spa']
     ].map(function (p, i) { return { id: p[0], nama: p[1], anggaran_bulanan: 0, warna: p[2], ikon: p[3], urutan: i + 1, aktif: true }; }),
     Sumber: [{ id: 'gaji', nama: 'Gaji' }, { id: 'hadiah', nama: 'Hadiah' }, { id: 'suami', nama: 'Dari Suami' }]
   };
@@ -52,12 +52,14 @@ var LOGIKA = (function () {
   function tambahBulan(b, n) { const t = +b.slice(0, 4) * 12 + (+b.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + dua(t % 12 + 1); }
   function hariDalamBulan(b) { return new Date(Date.UTC(+b.slice(0, 4), +b.slice(5, 7), 0)).getUTCDate(); }
   function nomorHari(s) { return (new Date(keHari(s)).getUTCDay() + 6) % 7; }                 // Senin = 0 … Minggu = 6
-  function senin(s) { return tambahHari(s, -nomorHari(s)); }
-  function pekan(s) {                                                                            // nomor pekan ISO: pekan milik tahun hari Kamis-nya
-    const kamis = tambahHari(senin(s), 3), th = +kamis.slice(0, 4);
-    return { tahun: th, pekan: Math.floor((keHari(kamis) - Date.UTC(th, 0, 1)) / 6048e5) + 1 };
-  }
-  function jumlahPekan(th) { return pekan(th + '-12-28').pekan; }                               // 52 atau 53
+  function senin(s) { return tambahHari(s, -nomorHari(s)); }                                     // dipakai kalender Catatan Rutin
+  /* Pekan belanja, menu, dan Goals: Minggu–Sabtu. Pekan 1 dimulai hari Minggu pertama di bulan Januari,
+   * jadi setiap pekan ikut tahun hari Minggunya (27 Des 2026 – 2 Jan 2027 = pekan terakhir 2026). */
+  function awalPekan(s) { return tambahHari(s, -new Date(keHari(s)).getUTCDay()); }
+  function mingguPertama(th) { const s = th + '-01-01'; return tambahHari(s, (7 - new Date(keHari(s)).getUTCDay()) % 7); }
+  function pekan(s) { const a = awalPekan(s), th = +a.slice(0, 4); return { tahun: th, pekan: Math.round((keHari(a) - keHari(mingguPertama(th))) / 6048e5) + 1 }; }
+  function jumlahPekan(th) { return Math.round((keHari(mingguPertama(th + 1)) - keHari(mingguPertama(th))) / 6048e5); }   // 52 atau 53
+  function batasDepan(hari) { const s = (+hari.slice(0, 4) + 1) + hari.slice(4); return tanggalBenar(s) ? s : s.slice(0, 8) + '28'; }   // catatan boleh terjadwal sampai 1 tahun ke depan
   function tanggalBenar(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && dariHari(keHari(s)) === s; }
   function bulanBenar(s) { return typeof s === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(s); }
 
@@ -83,7 +85,7 @@ var LOGIKA = (function () {
   }
   function tgl(v, kolom, label, sampai) {
     if (!tanggalBenar(v) || v < '2000-01-01' || v > '2100-12-31') throw galat(label + ' tidak valid.', kolom);
-    if (sampai && v > sampai) throw galat(label + ' tidak boleh lewat dari hari ini.', kolom);
+    if (sampai && v > sampai) throw galat(label + ' paling jauh 1 tahun dari hari ini.', kolom);
     return v;
   }
   function pilih(v, daftar, kolom, label) { if (daftar.indexOf(v) < 0) throw galat(label + ' tidak dikenal.', kolom); return v; }
@@ -116,6 +118,33 @@ var LOGIKA = (function () {
     return n;
   }
 
+  /* ---------- 5b. Penyesuaian data versi 1.1 (dijalankan server sekali, saat aplikasi pertama dibuka) ----------
+   * · Tabungan bukan toples lagi: isi toples Tabungan jadi setoran, pengeluarannya jadi penarikan, saldo awalnya tetap.
+   * · Pekan Senin–Minggu → Minggu–Sabtu: daftar belanja mundur sehari, centang Goals pindah ke pekan yang memuat hari Seninnya. */
+  const VERSI_DATA = 2;
+  function perluMigrasi(db) { const m = db.ambil('Pengaturan', 'versi_data'); return !(Number(m && m.nilai) >= VERSI_DATA); }
+  function migrasiData(db) {
+    if (!perluMigrasi(db)) return 0;
+    let n = 0;
+    db.semua('Transaksi').forEach(function (t) {
+      if (t.pos_id !== 'tabungan') return;
+      if (t.jenis === 'alokasi') { db.taruh('Transaksi', salin(t, { jenis: 'setor_tabungan', pos_id: '', keterangan: t.keterangan === 'Alokasi bulanan' ? 'Setoran tabungan' : t.keterangan })); n++; }
+      else if (t.jenis === 'pengeluaran') { db.taruh('Transaksi', salin(t, { jenis: 'tarik_tabungan', pos_id: '' })); n++; }
+    });
+    if (db.ambil('Pos', 'tabungan')) { db.hapus('Pos', 'tabungan'); n++; }
+    db.semua('Belanja').forEach(function (b) { if (tanggalBenar(b.minggu) && nomorHari(b.minggu) === 0) { db.taruh('Belanja', salin(b, { minggu: tambahHari(b.minggu, -1) })); n++; } });
+    const centang = db.semua('GoalsCentang').slice();
+    centang.forEach(function (x) { db.hapus('GoalsCentang', kunciBaris('GoalsCentang', x)); });
+    centang.forEach(function (x) {
+      const g = db.ambil('Goals', x.goal_id), m = Number(x.minggu); if (!g || !(m >= 1)) return;
+      const p = pekan(tambahHari(senin(g.tahun + '-01-04'), 7 * (m - 1)));                         // hari Senin pekan lama (pekan ISO)
+      if (p.tahun === g.tahun) db.taruh('GoalsCentang', { goal_id: g.id, minggu: String(p.pekan), selesai: x.selesai });
+    });
+    n += centang.length;
+    db.taruh('Pengaturan', { kunci: 'versi_data', nilai: String(VERSI_DATA) });
+    return n;
+  }
+
   /* ---------- 6. Belanja → pengeluaran (satu barang = satu catatan) ---------- */
   const ketBelanja = function (b) { return 'Belanja: ' + b.barang + (b.jumlah ? ' (' + b.jumlah + ')' : ''); };
   function selaraskanBelanja(db, b, c, tanggal) {
@@ -131,7 +160,7 @@ var LOGIKA = (function () {
   const AKSI = {
     'transaksi.simpan': function (db, p, c) {
       const id = idSah(p.id), lama = db.ambil('Transaksi', id), belanja = id.indexOf('BL-') === 0;
-      let jenis = lama ? lama.jenis : pilih(p.jenis, ['pemasukan', 'pengeluaran', 'alokasi', 'cicilan_target'], 'jenis', 'Jenis transaksi');
+      let jenis = lama ? lama.jenis : pilih(p.jenis, ['pemasukan', 'pengeluaran', 'alokasi', 'cicilan_target', 'setor_tabungan', 'tarik_tabungan'], 'jenis', 'Jenis transaksi');
       if (!lama && /^(AL|BL|SA)-/.test(id)) throw galat('Catatan ini sudah dihapus.');
       if (lama && p.jenis && p.jenis !== jenis) {
         const tukar = ['pemasukan', 'pengeluaran'];
@@ -140,7 +169,7 @@ var LOGIKA = (function () {
       }
       const wajibKet = jenis === 'pemasukan' || jenis === 'pengeluaran';
       const r = {
-        id: id, tanggal: tgl(p.tanggal, 'tanggal', 'Tanggal', c.hari), jenis: jenis, sumber_id: '', pos_id: '', target_id: '',
+        id: id, tanggal: tgl(p.tanggal, 'tanggal', 'Tanggal', batasDepan(c.hari)), jenis: jenis, sumber_id: '', pos_id: '', target_id: '',
         nominal: uang(p.nominal, 'nominal', 'Nominal', jenis === 'saldo_awal' ? { min: -MAKS } : null),
         keterangan: teks(p.keterangan, 'keterangan', 'Keterangan', { wajib: wajibKet, maks: 200, pesan: 'Keterangan wajib diisi agar mudah dicari nanti ya, Bunda.' }),
         file_id: lama ? lama.file_id : '', dibuat: lama ? lama.dibuat : c.kini, diubah: lama ? c.kini : ''
@@ -180,7 +209,8 @@ var LOGIKA = (function () {
       const id = idSah(p.id), lama = db.ambil('Pos', id), nama = teks(p.nama, 'nama', 'Nama pos', { wajib: true, maks: 30 });
       namaUnik(db, 'Pos', id, nama, 'Pos');
       const aktif = p.aktif !== false;
-      if (!aktif && (id === 'belanja' || id === 'tabungan')) throw galat('Pos ' + (lama ? lama.nama : nama) + ' dipakai fitur ' + (id === 'belanja' ? 'daftar belanja' : 'Tabungan') + ', jadi tidak bisa dinonaktifkan.', 'aktif');
+      if (id === 'tabungan') throw galat('ID data tidak valid.');                                 // "tabungan" dipakai saldo Tabungan, bukan toples
+      if (!aktif && id === 'belanja') throw galat('Pos ' + (lama ? lama.nama : nama) + ' dipakai fitur daftar belanja, jadi tidak bisa dinonaktifkan.', 'aktif');
       db.taruh('Pos', {
         id: id, nama: nama, anggaran_bulanan: uang(p.anggaran_bulanan, 'anggaran_bulanan', 'Anggaran', { min: 0 }),
         warna: pilih(p.warna, WARNA, 'warna', 'Warna'), ikon: pilih(p.ikon, IKON, 'ikon', 'Ikon'),
@@ -241,14 +271,14 @@ var LOGIKA = (function () {
       WAKTU.forEach(function (w, i) { const id = t + '-' + w; if (nilai[i]) db.taruh('Menu', { id: id, tanggal: t, waktu_makan: w, nama_menu: nilai[i] }); else if (db.ambil('Menu', id)) db.hapus('Menu', id); });
     },
     'menu.salin': function (db, p) {                                                             // hanya mengisi yang masih kosong
-      const ke = tgl(p.ke, 'ke', 'Pekan'); if (senin(ke) !== ke) throw galat('Pekan tidak valid.');
+      const ke = tgl(p.ke, 'ke', 'Pekan'); if (awalPekan(ke) !== ke) throw galat('Pekan tidak valid.');
       const dari = tambahHari(ke, -7), akhir = tambahHari(ke, -1), asal = db.semua('Menu').filter(function (m) { return m.tanggal >= dari && m.tanggal <= akhir; });
       if (!asal.length) throw galat('Menu pekan lalu masih kosong.');
       asal.forEach(function (m) { const t = tambahHari(m.tanggal, 7), id = t + '-' + m.waktu_makan; if (!db.ambil('Menu', id)) db.taruh('Menu', { id: id, tanggal: t, waktu_makan: m.waktu_makan, nama_menu: m.nama_menu }); });
     },
 
     'belanja.simpan': function (db, p, c) {
-      const id = idSah(p.id), lama = db.ambil('Belanja', id), minggu = tgl(p.minggu, 'minggu', 'Pekan'); if (senin(minggu) !== minggu) throw galat('Pekan tidak valid.');
+      const id = idSah(p.id), lama = db.ambil('Belanja', id), minggu = tgl(p.minggu, 'minggu', 'Pekan'); if (awalPekan(minggu) !== minggu) throw galat('Pekan tidak valid.');
       const b = {
         id: id, minggu: minggu, barang: teks(p.barang, 'barang', 'Nama barang', { wajib: true, maks: 80 }), jumlah: teks(p.jumlah, 'jumlah', 'Jumlah', { maks: 40 }),
         perkiraan_harga: uang(p.perkiraan_harga === '' || p.perkiraan_harga === undefined ? 0 : p.perkiraan_harga, 'perkiraan_harga', 'Perkiraan harga', { min: 0 }),
@@ -259,7 +289,7 @@ var LOGIKA = (function () {
     'belanja.beli': function (db, p, c) {
       const b = ada(db, 'Belanja', p.id, null, 'Barang');
       const harga = p.harga_asli === '' || p.harga_asli === undefined || p.harga_asli === null ? 0 : uang(p.harga_asli, 'harga_asli', 'Harga asli', { min: 0 });
-      selaraskanBelanja(db, salin(b, { dibeli: !!p.dibeli, harga_asli: harga }), c, p.tanggal ? tgl(p.tanggal, 'tanggal', 'Tanggal', c.hari) : '');
+      selaraskanBelanja(db, salin(b, { dibeli: !!p.dibeli, harga_asli: harga }), c, p.tanggal ? tgl(p.tanggal, 'tanggal', 'Tanggal', batasDepan(c.hari)) : '');
     },
     'belanja.hapus': function (db, p) {
       const id = idSah(p.id); if (db.ambil('Transaksi', 'BL-' + id)) db.hapus('Transaksi', 'BL-' + id); db.hapus('Belanja', id);
@@ -277,7 +307,7 @@ var LOGIKA = (function () {
     'saldo.simpan': function (db, p, c) {
       const isi = p.isi || {}, baru = [];
       Object.keys(isi).forEach(function (k) {
-        const pos = k === 'utama' ? '' : ada(db, 'Pos', k, null, 'Pos').id;
+        const pos = k === 'utama' ? '' : k === 'tabungan' ? 'tabungan' : ada(db, 'Pos', k, null, 'Pos').id;   // SA-tabungan = saldo awal Tabungan
         baru.push({ id: 'SA-' + k, pos: pos, n: uang(isi[k] === '' ? 0 : isi[k], 'saldo_' + k, 'Saldo awal', { min: -MAKS }) });
       });
       baru.forEach(function (x) {
@@ -298,8 +328,8 @@ var LOGIKA = (function () {
 
   return {
     SKEMA: SKEMA, ANGKA: ANGKA, YATIDAK: YATIDAK, TANGGAL: TANGGAL, AWAL: AWAL, WARNA: WARNA, IKON: IKON, KATEGORI: KATEGORI, WAKTU: WAKTU,
-    kunciBaris: kunciBaris, jalankan: jalankan, perluAlokasi: perluAlokasi, alokasiOtomatis: alokasiOtomatis, galat: galat, rp: rp,
-    tambahHari: tambahHari, tambahBulan: tambahBulan, hariDalamBulan: hariDalamBulan, nomorHari: nomorHari, senin: senin, pekan: pekan, jumlahPekan: jumlahPekan,
+    kunciBaris: kunciBaris, jalankan: jalankan, perluAlokasi: perluAlokasi, alokasiOtomatis: alokasiOtomatis, perluMigrasi: perluMigrasi, migrasiData: migrasiData, galat: galat, rp: rp,
+    tambahHari: tambahHari, tambahBulan: tambahBulan, hariDalamBulan: hariDalamBulan, nomorHari: nomorHari, senin: senin, awalPekan: awalPekan, pekan: pekan, jumlahPekan: jumlahPekan, batasDepan: batasDepan,
     keHari: keHari, tanggalBenar: tanggalBenar, bulanBenar: bulanBenar
   };
 })();

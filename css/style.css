@@ -175,3 +175,7 @@ strong.masuk, b.masuk, td.masuk { color: var(--hijau); } .keluar { color: var(--
 [data-pilihan=hp] #app { max-width: 440px; margin: 0 auto; background: var(--krem); box-shadow: 0 0 0 1px var(--garis); } [data-pilihan=hp] .bawah, [data-pilihan=hp] .jendela { max-width: 440px; margin-inline: auto !important; } [data-pilihan=hp] body { background: #F9F3FF; } [data-pilihan=tablet] #app { max-width: 900px; margin: 0 auto; position: relative; } [data-pilihan=tablet] .samping { left: max(0px, calc(50% - 450px)); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; } .s-menyimpan .ik, .btn.putar .ik, .putar-i { animation-duration: 1.2s !important; animation-iteration-count: infinite !important; } }
 @media print { .samping, .atas, .bawah, #toast, .kepala-a { display: none !important; } .tengah { padding: 0 !important; } }
+/* v1.1: kartu Tabungan bisa diketuk · label catatan terjadwal */
+a.kpi { text-decoration: none; color: inherit; transition: transform .15s var(--kurva); } a.kpi:active { transform: scale(.98); }
+.k-tabungan .pil i { background: #3E6FA8; }
+.brs .brs-t b .lencana { display: inline-block; margin-left: 6px; padding: 1px 8px; vertical-align: 2px; font: 700 11px/16px Nunito, sans-serif; color: var(--biru-t); }
